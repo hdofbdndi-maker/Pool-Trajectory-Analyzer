@@ -322,11 +322,6 @@ public int onStartCommand(Intent intent, int flags, int startId) {
                 .build();
     }
 
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId,
-                              boolean unused) {
-        return START_NOT_STICKY;
-    }
 
     @Override
     public void onDestroy() {
