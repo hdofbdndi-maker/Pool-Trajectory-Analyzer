@@ -1,0 +1,35 @@
+Nome:  Gerar APK Android
+
+Vamos.:
+  Fluxo de trabalho_dispatch :
+  Empurra! :
+  ramos :
+       -  Principal
+
+Empregos:
+ Construir :
+  Corrida  :   Ubuntu-último
+
+  Passos :
+       -  Nome:  Baixar projeto
+ Usos    :    A.
+
+NomeNome  :    ções/checkout@v4Configurar Java 17onfigurar Java 17 Usos
+  :       ões/checkout@v4Configurar Java 17onfigurar Java 17    Ações/configuração-java@v4  Com...               Com...                     Com...   ções/configuração-java@v4  Com...               Com...                     Com...    
+                         Com...                        :
+                                   Distribuição                                  :  Temurin
+                                 Java-versão                                     :      '17'
+
+ Nome Nome   :    Configurar Gradle
+ Usos  :    G..   Com...  Com...                        Com...   
+                              Com...                             :
+                                  Versão de Gradle                                 :  '8.9'
+
+ Nome Nome   :     G.... ... ... .. ...                      Corra!                        Corra!        
+                                                                                                              Corra!                                                                                                                 :        grau montar depuração         -        
+
+NomeNome  :    SAlvar APK
+ Usos  :   A..   Com...  Com...                                Com...  
+                                Com...                               :
+ Nome  :   P..........iscina-Trajetória-Analisador-APK  Caminhoiscina-Trajetória-Analisador-APK  Caminhoiscina-Trajetória-Analisador-APK  Caminho
+         Caminho           :    Aplicativo/Construir/Saídas/APK/Debug/App-Debug.apk
