@@ -384,4 +384,31 @@ private boolean waitingForOverlayPermission = false;
                     right, top + tableH * 0.5f, paint);
         }
     }
+@Override
+protected void onResume() {
+    super.onResume();
+
+    if (waitingForOverlayPermission
+            && (Build.VERSION.SDK_INT < 23
+            || Settings.canDrawOverlays(this))) {
+
+        waitingForOverlayPermission = false;
+        startFloatingBall();
+    }
 }
+
+private void startFloatingBall() {
+
+    Intent serviceIntent =
+            new Intent(this, FloatingBallService.class);
+
+    if (Build.VERSION.SDK_INT >= 26) {
+        startForegroundService(serviceIntent);
+    } else {
+        startService(serviceIntent);
+    }
+
+    Toast.makeText(this,
+            "Bola 8 flutuante ativada!",
+            Toast.LENGTH_SHORT).show();
+                }}
