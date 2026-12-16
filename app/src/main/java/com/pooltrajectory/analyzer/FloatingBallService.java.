@@ -1,0 +1,392 @@
+
+package com.pooltrajectory.analyzer;
+
+import android.app.Service;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.IBinder;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.content.pm.ServiceInfo;
+import android.graphics.Point;
+import android.view.Display;
+
+public class FloatingBallService extends Service {
+
+    private WindowManager windowManager;
+    private View ball;
+    private LinearLayout panel;
+    private WindowManager.LayoutParams ballParams;
+    private WindowManager.LayoutParams panelParams;
+
+    private static final String CHANNEL = "floating_ball_channel";
+    private static final int NOTIFICATION_ID = 202;
+
+    private float downX, downY;
+    private int startX, startY;
+    private boolean moved = false;
+
+    private int dp(float value) {
+        return (int) (value *
+                getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+
+        createNotificationChannel();
+
+        Notification notification = createNotification();
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            );
+        } else {
+            startForeground(NOTIFICATION_ID, notification);
+        }
+
+        if (ball == null) {
+            createFloatingBall();
+        }
+
+        return START_NOT_STICKY;
+    }
+
+    private int getWindowType() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            return WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+        }
+        return WindowManager.LayoutParams.TYPE_PHONE;
+    }
+
+    private void createFloatingBall() {
+
+        ball = new BallView();
+
+        ballParams = new WindowManager.LayoutParams(
+                dp(64),
+                dp(64),
+                getWindowType(),
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+        );
+
+        ballParams.gravity = Gravity.TOP | Gravity.LEFT;
+
+        Display display = windowManager.getDefaultDisplay();
+        Point size = new Point();
+        display.getRealSize(size);
+
+        ballParams.x = Math.max(0, size.x - dp(82));
+        ballParams.y = size.y / 2;
+
+        windowManager.addView(ball, ballParams);
+
+        ball.setOnTouchListener((view, event) -> {
+
+            switch (event.getAction()) {
+
+                case MotionEvent.ACTION_DOWN:
+                    downX = event.getRawX();
+                    downY = event.getRawY();
+                    startX = ballParams.x;
+                    startY = ballParams.y;
+                    moved = false;
+                    return true;
+
+                case MotionEvent.ACTION_MOVE:
+
+                    float dx = event.getRawX() - downX;
+                    float dy = event.getRawY() - downY;
+
+                    if (Math.abs(dx) > dp(5) ||
+                            Math.abs(dy) > dp(5)) {
+                        moved = true;
+                    }
+
+                    ballParams.x = startX + (int) dx;
+                    ballParams.y = startY + (int) dy;
+
+                    try {
+                        windowManager.updateViewLayout(
+                                ball, ballParams);
+                    } catch (Exception ignored) {
+                    }
+
+                    return true;
+
+                case MotionEvent.ACTION_UP:
+
+                    if (!moved) {
+                        togglePanel();
+                    }
+
+                    return true;
+            }
+
+            return false;
+        });
+    }
+
+    private void togglePanel() {
+
+        if (panel != null) {
+            removePanel();
+            return;
+        }
+
+        panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(12), dp(12), dp(12), dp(12));
+
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(Color.rgb(24, 35, 31));
+        background.setCornerRadius(dp(16));
+        background.setStroke(dp(1), Color.rgb(190, 151, 65));
+        panel.setBackground(background);
+
+        TextView title = new TextView(this);
+        title.setText("POOL TRAJECTORY");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(14);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, 0, 0, dp(8));
+        panel.addView(title);
+
+        addPanelButton("Linha estendida");
+        addPanelButton("Ponto de parada");
+        addPanelButton("Analisar possível tacada");
+        addPanelButton("Força e efeito");
+
+        addPanelButton("Fechar painel").setOnClickListener(v ->
+                removePanel());
+
+        addPanelButton("Desativar bola flutuante")
+                .setOnClickListener(v -> stopSelf());
+
+        panelParams = new WindowManager.LayoutParams(
+                dp(230),
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                getWindowType(),
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+        );
+
+        panelParams.gravity = Gravity.TOP | Gravity.LEFT;
+        panelParams.x = Math.max(0, ballParams.x - dp(165));
+        panelParams.y = Math.max(dp(20), ballParams.y - dp(285));
+
+        try {
+            windowManager.addView(panel, panelParams);
+        } catch (Exception e) {
+            panel = null;
+        }
+    }
+
+    private Button addPanelButton(String name) {
+
+        Button button = new Button(this);
+        button.setText(name);
+        button.setTextSize(11);
+        button.setAllCaps(false);
+        button.setTextColor(Color.WHITE);
+
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(Color.rgb(39, 70, 54));
+        background.setCornerRadius(dp(9));
+        background.setStroke(dp(1), Color.rgb(90, 125, 95));
+        button.setBackground(background);
+
+        LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(
+                        dp(205), dp(42));
+
+        params.setMargins(0, dp(2), 0, dp(2));
+        panel.addView(button, params);
+
+        button.setOnClickListener(v -> {
+            android.widget.Toast.makeText(
+                    this,
+                    name + ": em desenvolvimento",
+                    android.widget.Toast.LENGTH_SHORT
+            ).show();
+        });
+
+        return button;
+    }
+
+    private void removePanel() {
+
+        if (panel != null) {
+            try {
+                windowManager.removeView(panel);
+            } catch (Exception ignored) {
+            }
+            panel = null;
+        }
+    }
+
+    private void createNotificationChannel() {
+
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel channel =
+                    new NotificationChannel(
+                            CHANNEL,
+                            "Bola flutuante",
+                            NotificationManager.IMPORTANCE_LOW
+                    );
+
+            NotificationManager manager =
+                    getSystemService(NotificationManager.class);
+
+            manager.createNotificationChannel(channel);
+        }
+    }
+
+    private Notification createNotification() {
+
+        Intent stopIntent =
+                new Intent(this, FloatingBallService.class);
+
+        stopIntent.setAction("STOP_FLOATING_BALL");
+
+        PendingIntent pendingIntent =
+                PendingIntent.getService(
+                        this,
+                        202,
+                        stopIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT
+                                | PendingIntent.FLAG_IMMUTABLE
+                );
+
+        Notification.Builder builder;
+
+        if (Build.VERSION.SDK_INT >= 26) {
+            builder = new Notification.Builder(this, CHANNEL);
+        } else {
+            builder = new Notification.Builder(this);
+        }
+
+        return builder
+                .setContentTitle("Pool Trajectory Analyzer")
+                .setContentText("Bola 8 flutuante ativa")
+                .setSmallIcon(android.R.drawable.ic_menu_view)
+                .setOngoing(true)
+                .addAction(
+                        android.R.drawable.ic_menu_close_clear_cancel,
+                        "Desativar",
+                        pendingIntent
+                )
+                .build();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId,
+                              boolean unused) {
+        return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        removePanel();
+
+        if (ball != null) {
+            try {
+                windowManager.removeView(ball);
+            } catch (Exception ignored) {
+            }
+            ball = null;
+        }
+
+        stopForeground(true);
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    private class BallView extends View {
+
+        private final Paint paint =
+                new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        BallView() {
+            super(FloatingBallService.this);
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+
+            float cx = getWidth() / 2f;
+            float cy = getHeight() / 2f;
+            float r = Math.min(cx, cy) - dp(5);
+
+            paint.setColor(Color.rgb(185, 139, 49));
+            canvas.drawCircle(cx, cy, r + dp(3), paint);
+
+            paint.setShader(new RadialGradient(
+                    cx - r * 0.3f,
+                    cy - r * 0.35f,
+                    r * 1.5f,
+                    new int[]{
+                            Color.rgb(75, 75, 75),
+                            Color.rgb(20, 20, 20),
+                            Color.BLACK
+                    },
+                    null,
+                    Shader.TileMode.CLAMP
+            ));
+
+            canvas.drawCircle(cx, cy, r, paint);
+            paint.setShader(null);
+
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1.5f));
+            paint.setColor(Color.rgb(224, 190, 105));
+            canvas.drawCircle(cx, cy, r - dp(2), paint);
+            paint.setStyle(Paint.Style.FILL);
+
+            paint.setColor(Color.WHITE);
+            canvas.drawCircle(cx, cy, r * 0.43f, paint);
+
+            paint.setColor(Color.BLACK);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTypeface(Typeface.create(
+                    "sans-serif-black", Typeface.BOLD));
+            paint.setTextSize(r * 0.55f);
+            canvas.drawText("8", cx, cy + r * 0.19f, paint);
+        }
+    }
+}
