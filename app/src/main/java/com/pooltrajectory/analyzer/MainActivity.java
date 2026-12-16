@@ -7,6 +7,9 @@ import android.content.Intent;
 import android.media.projection.MediaProjectionManager;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.provider.Settings;
+import android.net.Uri;
+import android.os.Build;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
@@ -24,7 +27,7 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
 
     private static final int REQUEST_CAPTURE = 1001;
-
+private boolean waitingForOverlayPermission = false;
     private int dp(float value) {
         return (int) (value *
                 getResources().getDisplayMetrics().density + 0.5f);
@@ -87,6 +90,7 @@ public class MainActivity extends Activity {
         addTool(panel, "Ponto de parada");
         addTool(panel, "Analisar possível tacada");
         addTool(panel, "Força e efeito");
+        addTool(panel, "Ativar bola flutuante");
         addTool(panel, "Compartilhar tela com o app");
 
         Button stopButton = new Button(this);
@@ -224,8 +228,26 @@ public class MainActivity extends Activity {
 
         button.setOnClickListener(v -> {
             if (name.equals("Compartilhar tela com o app")) {
-                requestScreenCapture();
-            } else {
+    requestScreenCapture();
+
+} else if (name.equals("Ativar bola flutuante")) {
+
+    if (Build.VERSION.SDK_INT >= 23
+            && !Settings.canDrawOverlays(this)) {
+
+        waitingForOverlayPermission = true;
+
+        Intent permissionIntent = new Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:" + getPackageName()));
+
+        startActivity(permissionIntent);
+
+    } else {
+        startFloatingBall();
+    }
+
+} else {
                 Toast.makeText(this,
                         name + ": ferramenta em desenvolvimento",
                         Toast.LENGTH_SHORT).show();
