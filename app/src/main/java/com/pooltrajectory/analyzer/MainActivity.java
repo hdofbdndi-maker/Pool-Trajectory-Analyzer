@@ -3,10 +3,11 @@ package com.pooltrajectory.analyzer;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.content.Intent;
+import android.media.projection.MediaProjectionManager;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.RectF;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -17,14 +18,16 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
 
+    private static final int REQUEST_CAPTURE = 1001;
+
     private int dp(float value) {
-        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+        return (int) (value *
+                getResources().getDisplayMetrics().density + 0.5f);
     }
 
     @Override
@@ -63,12 +66,13 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Painel de ferramentas
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(12), dp(12), dp(12), dp(12));
         panel.setBackground(roundBackground(
-                Color.rgb(24, 35, 31), dp(16), Color.rgb(190, 151, 65)));
+                Color.rgb(24, 35, 31),
+                dp(16),
+                Color.rgb(190, 151, 65)));
 
         TextView panelTitle = new TextView(this);
         panelTitle.setText("FERRAMENTAS");
@@ -83,34 +87,115 @@ public class MainActivity extends Activity {
         addTool(panel, "Ponto de parada");
         addTool(panel, "Analisar possível tacada");
         addTool(panel, "Força e efeito");
-        addTool(panel, "Compartilhar tela");
+        addTool(panel, "Compartilhar tela com o app");
 
-        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
-                dp(235), ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM | Gravity.END);
+        Button stopButton = new Button(this);
+        stopButton.setText("Parar compartilhamento");
+        stopButton.setTextSize(12);
+        stopButton.setAllCaps(false);
+        stopButton.setTextColor(Color.WHITE);
+        stopButton.setBackground(roundBackground(
+                Color.rgb(110, 45, 40), dp(10),
+                Color.rgb(170, 85, 75)));
+
+        panel.addView(stopButton, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
+
+        stopButton.setOnClickListener(v -> {
+            stopService(new Intent(
+                    MainActivity.this,
+                    ScreenCaptureService.class));
+
+            Toast.makeText(this,
+                    "Compartilhamento encerrado",
+                    Toast.LENGTH_SHORT).show();
+        });
+
+        FrameLayout.LayoutParams panelParams =
+                new FrameLayout.LayoutParams(
+                        dp(235),
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        Gravity.BOTTOM | Gravity.END);
+
         panelParams.setMargins(dp(10), dp(10), dp(12), dp(88));
         root.addView(panel, panelParams);
         panel.setVisibility(View.GONE);
 
-        // Botão flutuante de bola 8
         EightBallButton ballButton = new EightBallButton();
-        FrameLayout.LayoutParams ballParams = new FrameLayout.LayoutParams(
-                dp(62), dp(62), Gravity.BOTTOM | Gravity.END);
+
+        FrameLayout.LayoutParams ballParams =
+                new FrameLayout.LayoutParams(
+                        dp(62), dp(62),
+                        Gravity.BOTTOM | Gravity.END);
+
         ballParams.setMargins(dp(10), dp(10), dp(14), dp(16));
         root.addView(ballButton, ballParams);
 
         ballButton.setOnClickListener(v -> {
-            if (panel.getVisibility() == View.VISIBLE) {
-                panel.setVisibility(View.GONE);
-            } else {
-                panel.setVisibility(View.VISIBLE);
-            }
+            panel.setVisibility(
+                    panel.getVisibility() == View.VISIBLE
+                            ? View.GONE : View.VISIBLE);
         });
 
         setContentView(root);
     }
 
-    private GradientDrawable roundBackground(int color, int radius, int stroke) {
+    private void requestScreenCapture() {
+
+        MediaProjectionManager manager =
+                (MediaProjectionManager)
+                getSystemService(MEDIA_PROJECTION_SERVICE);
+
+        startActivityForResult(
+                manager.createScreenCaptureIntent(),
+                REQUEST_CAPTURE
+        );
+    }
+
+    @Override
+    protected void onActivityResult(
+            int requestCode, int resultCode, Intent data) {
+
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == REQUEST_CAPTURE) {
+
+            if (resultCode == RESULT_OK && data != null) {
+
+                Intent serviceIntent =
+                        new Intent(this, ScreenCaptureService.class);
+
+                serviceIntent.putExtra("resultCode", resultCode);
+                serviceIntent.putExtra("permissionData", data);
+
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= 26) {
+                        startForegroundService(serviceIntent);
+                    } else {
+                        startService(serviceIntent);
+                    }
+
+                    Toast.makeText(this,
+                            "Compartilhamento autorizado",
+                            Toast.LENGTH_LONG).show();
+
+                } catch (Exception e) {
+                    Toast.makeText(this,
+                            "Não foi possível iniciar a captura",
+                            Toast.LENGTH_LONG).show();
+                }
+
+            } else {
+                Toast.makeText(this,
+                        "Compartilhamento cancelado",
+                        Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    private GradientDrawable roundBackground(
+            int color, int radius, int stroke) {
+
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
         shape.setCornerRadius(radius);
@@ -119,29 +204,39 @@ public class MainActivity extends Activity {
     }
 
     private void addTool(LinearLayout panel, String name) {
+
         Button button = new Button(this);
         button.setText(name);
         button.setTextSize(12);
         button.setAllCaps(false);
         button.setTextColor(Color.WHITE);
         button.setBackground(roundBackground(
-                Color.rgb(39, 70, 54), dp(10), Color.rgb(90, 125, 95)));
+                Color.rgb(39, 70, 54),
+                dp(10),
+                Color.rgb(90, 125, 95)));
 
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+        LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+
         params.setMargins(0, dp(3), 0, dp(3));
         panel.addView(button, params);
 
         button.setOnClickListener(v -> {
-            Toast.makeText(this,
-                    name + ": ferramenta em desenvolvimento",
-                    Toast.LENGTH_SHORT).show();
+            if (name.equals("Compartilhar tela com o app")) {
+                requestScreenCapture();
+            } else {
+                Toast.makeText(this,
+                        name + ": ferramenta em desenvolvimento",
+                        Toast.LENGTH_SHORT).show();
+            }
         });
     }
 
-    // Desenha a bola 8 decorativa
     private class EightBallButton extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        private final Paint paint =
+                new Paint(Paint.ANTI_ALIAS_FLAG);
 
         EightBallButton() {
             super(MainActivity.this);
@@ -163,10 +258,14 @@ public class MainActivity extends Activity {
             paint.setShader(new RadialGradient(
                     cx - r * 0.3f, cy - r * 0.35f,
                     r * 1.5f,
-                    new int[]{Color.rgb(75, 75, 75),
+                    new int[]{
+                            Color.rgb(75, 75, 75),
                             Color.rgb(20, 20, 20),
-                            Color.BLACK},
-                    null, Shader.TileMode.CLAMP));
+                            Color.BLACK
+                    },
+                    null,
+                    Shader.TileMode.CLAMP));
+
             canvas.drawCircle(cx, cy, r, paint);
             paint.setShader(null);
 
@@ -181,7 +280,8 @@ public class MainActivity extends Activity {
 
             paint.setColor(Color.BLACK);
             paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
+            paint.setTypeface(Typeface.create(
+                    "sans-serif-black", Typeface.BOLD));
             paint.setTextSize(r * 0.55f);
             canvas.drawText("8", cx, cy + r * 0.19f, paint);
 
@@ -191,9 +291,10 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Mesa com seis caçapas
     private class TableView extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        private final Paint paint =
+                new Paint(Paint.ANTI_ALIAS_FLAG);
 
         TableView() {
             super(MainActivity.this);
@@ -219,18 +320,15 @@ public class MainActivity extends Activity {
             float right = left + tableW;
             float bottom = top + tableH;
 
-            // Borda externa
             paint.setColor(Color.rgb(91, 48, 25));
             canvas.drawRoundRect(
                     left - dp(9), top - dp(9),
                     right + dp(9), bottom + dp(9),
                     dp(12), dp(12), paint);
 
-            // Campo verde
             paint.setColor(Color.rgb(24, 112, 65));
             canvas.drawRect(left, top, right, bottom, paint);
 
-            // Caçapas dos quatro cantos
             float pocketR = tableW * 0.035f;
             paint.setColor(Color.BLACK);
 
@@ -239,28 +337,28 @@ public class MainActivity extends Activity {
             canvas.drawCircle(left, bottom, pocketR, paint);
             canvas.drawCircle(right, bottom, pocketR, paint);
 
-            // Caçapa central superior
             canvas.drawCircle((left + right) / 2f, top,
                     pocketR, paint);
 
-            // Caçapa central inferior
             canvas.drawCircle((left + right) / 2f, bottom,
                     pocketR, paint);
 
-            // Bola branca
             paint.setColor(Color.WHITE);
-            canvas.drawCircle(left + tableW * 0.28f,
-                    top + tableH * 0.52f, tableW * 0.022f, paint);
+            canvas.drawCircle(
+                    left + tableW * 0.28f,
+                    top + tableH * 0.52f,
+                    tableW * 0.022f, paint);
 
-            // Bola de referência amarela
             paint.setColor(Color.YELLOW);
-            canvas.drawCircle(left + tableW * 0.70f,
-                    top + tableH * 0.48f, tableW * 0.022f, paint);
+            canvas.drawCircle(
+                    left + tableW * 0.70f,
+                    top + tableH * 0.48f,
+                    tableW * 0.022f, paint);
 
-            // Linha de referência discreta
             paint.setColor(Color.argb(90, 255, 255, 255));
             paint.setStrokeWidth(dp(1));
-            canvas.drawLine(left, top + tableH * 0.5f,
+            canvas.drawLine(
+                    left, top + tableH * 0.5f,
                     right, top + tableH * 0.5f, paint);
         }
     }
