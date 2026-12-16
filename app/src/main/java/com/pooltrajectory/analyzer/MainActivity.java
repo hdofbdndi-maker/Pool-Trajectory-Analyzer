@@ -4,181 +4,161 @@ package com.pooltrajectory.analyzer;
 import android.app.Activity;
 import android.os.Bundle;
 import android.view.View;
-import android.view.MotionEvent;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.Color;
-import android.graphics.Path;
-import android.graphics.DashPathEffect;
+import android.widget.*;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
 
 public class MainActivity extends Activity {
+
+    LinearLayout root, panel;
+    boolean panelOpen = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(new PoolView());
+
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(16, 18, 16, 16);
+        root.setBackgroundColor(Color.rgb(24, 27, 30));
+
+        TextView title = new TextView(this);
+        title.setText("POOL TRAJECTORY ANALYZER");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(21);
+        title.setGravity(17);
+        root.addView(title);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Analisador e simulador de bilhar");
+        subtitle.setTextColor(Color.LTGRAY);
+        subtitle.setGravity(17);
+        root.addView(subtitle);
+
+        TableView table = new TableView();
+        LinearLayout.LayoutParams tableParams =
+            new LinearLayout.LayoutParams(
+                -1, 0, 1
+            );
+        tableParams.setMargins(0, 16, 0, 12);
+        root.addView(table, tableParams);
+
+        Button share = new Button(this);
+        share.setText("ATIVAR PAINEL FLUTUANTE");
+        root.addView(share);
+
+        panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(10, 8, 10, 8);
+        panel.setVisibility(View.GONE);
+        root.addView(panel);
+
+        addTool("Linha estendida");
+        addTool("Ponto de parada");
+        addTool("Analisar possível tacada");
+        addTool("Analisar imagem");
+        addTool("Força e efeito");
+
+        share.setOnClickListener(v -> {
+            panelOpen = !panelOpen;
+            panel.setVisibility(
+                panelOpen ? View.VISIBLE : View.GONE
+            );
+            share.setText(panelOpen
+                ? "FECHAR PAINEL"
+                : "ATIVAR PAINEL FLUTUANTE");
+        });
+
+        setContentView(root);
     }
 
-    class PoolView extends View {
+    void addTool(String name) {
+        Button b = new Button(this);
+        b.setText(name);
+        panel.addView(b);
+        b.setOnClickListener(v ->
+            Toast.makeText(
+                this,
+                name + " - ferramenta em desenvolvimento",
+                Toast.LENGTH_SHORT
+            ).show()
+        );
+    }
 
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        float targetX = 0.70f;
-        float targetY = 0.55f;
+    class TableView extends View {
 
-        PoolView() {
+        Paint p = new Paint(3);
+
+        TableView() {
             super(MainActivity.this);
         }
 
         @Override
-        protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
+        protected void onDraw(Canvas c) {
+            super.onDraw(c);
 
-            canvas.drawColor(Color.rgb(25, 25, 25));
+            c.drawColor(Color.rgb(24, 27, 30));
 
-            float left = 30;
-            float top = 160;
-            float right = getWidth() - 30;
-            float bottom = getHeight() - 70;
+            float w = getWidth();
+            float h = getHeight();
 
-            float w = right - left;
-            float h = bottom - top;
+            float tableW = w * 0.88f;
+            float tableH = Math.min(h * 0.55f, tableW * 0.56f);
 
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(Color.rgb(20, 110, 65));
-            canvas.drawRect(left, top, right, bottom, p);
-
-            // Bordas da mesa
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(12);
-            p.setColor(Color.rgb(115, 70, 35));
-            canvas.drawRect(left, top, right, bottom, p);
+            float left = (w - tableW) / 2;
+            float top = (h - tableH) / 2;
+            float right = left + tableW;
+            float bottom = top + tableH;
 
             p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.rgb(115, 72, 39));
+            c.drawRoundRect(
+                left - 12, top - 12,
+                right + 12, bottom + 12,
+                18, 18, p
+            );
 
-            // Seis caçapas: quatro cantos e duas laterais centrais
+            p.setColor(Color.rgb(18, 112, 65));
+            c.drawRect(left, top, right, bottom, p);
+
+            // Quatro caçapas dos cantos
             p.setColor(Color.BLACK);
-            float r = 24;
+            float r = Math.max(12, tableW * 0.025f);
 
-            canvas.drawCircle(left, top, r, p);
-            canvas.drawCircle(right, top, r, p);
-            canvas.drawCircle(left, bottom, r, p);
-            canvas.drawCircle(right, bottom, r, p);
+            c.drawCircle(left, top, r, p);
+            c.drawCircle(right, top, r, p);
+            c.drawCircle(left, bottom, r, p);
+            c.drawCircle(right, bottom, r, p);
 
-            canvas.drawCircle(left, (top + bottom) / 2, r, p);
-            canvas.drawCircle(right, (top + bottom) / 2, r, p);
+            // Duas caçapas no centro das laterais
+            c.drawCircle(left, (top + bottom) / 2, r, p);
+            c.drawCircle(right, (top + bottom) / 2, r, p);
 
-            // Bola branca
-            float cueX = left + w * 0.28f;
-            float cueY = top + h * 0.55f;
-
+            // Bola branca de referência
             p.setColor(Color.WHITE);
-            canvas.drawCircle(cueX, cueY, 14, p);
+            c.drawCircle(
+                left + tableW * 0.27f,
+                top + tableH * 0.50f,
+                r * 0.48f, p
+            );
 
-            // Alvo escolhido pelo toque
-            float tx = left + targetX * w;
-            float ty = top + targetY * h;
-
+            // Bola de referência
             p.setColor(Color.YELLOW);
-            canvas.drawCircle(tx, ty, 14, p);
+            c.drawCircle(
+                left + tableW * 0.68f,
+                top + tableH * 0.50f,
+                r * 0.48f, p
+            );
 
-            // Linha principal da tacada
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(4);
-            p.setColor(Color.RED);
-            canvas.drawLine(cueX, cueY, tx, ty, p);
-
-            // Continuação pontilhada após o alvo
-            float dx = tx - cueX;
-            float dy = ty - cueY;
-            float length = (float) Math.sqrt(dx * dx + dy * dy);
-
-            if (length > 1) {
-                dx /= length;
-                dy /= length;
-
-                p.setColor(Color.YELLOW);
-                p.setStrokeWidth(3);
-                p.setPathEffect(new DashPathEffect(
-                    new float[]{12, 10}, 0));
-
-                float[] hit = nextWall(tx, ty, dx, dy,
-                    left, top, right, bottom);
-
-                canvas.drawLine(tx, ty, hit[0], hit[1], p);
-
-                // Trajetória depois de bater na tabela
-                float reflectedX = dx;
-                float reflectedY = dy;
-
-                if (hit[0] <= left + 1 || hit[0] >= right - 1) {
-                    reflectedX = -dx;
-                } else {
-                    reflectedY = -dy;
-                }
-
-                float[] second = nextWall(
-                    hit[0], hit[1],
-                    reflectedX, reflectedY,
-                    left, top, right, bottom
-                );
-
-                p.setColor(Color.CYAN);
-                canvas.drawLine(
-                    hit[0], hit[1],
-                    second[0], second[1], p
-                );
-
-                p.setPathEffect(null);
-            }
-
-            p.setStyle(Paint.Style.FILL);
             p.setColor(Color.WHITE);
-            p.setTextSize(27);
-            canvas.drawText("POOL TRAJECTORY ANALYZER", 25, 55, p);
-
-            p.setTextSize(19);
-            canvas.drawText("Toque na mesa para escolher o alvo", 25, 105, p);
-
-            p.setTextSize(16);
-            canvas.drawText("Vermelho: tacada", 25, 130, p);
-            canvas.drawText("Amarelo: continuacao", 220, 130, p);
-            canvas.drawText("Azul: ricochete simulado", 25, getHeight() - 25, p);
-        }
-
-        private float[] nextWall(
-            float x, float y, float dx, float dy,
-            float left, float top, float right, float bottom
-        ) {
-            float t = Float.MAX_VALUE;
-
-            if (dx > 0) t = Math.min(t, (right - x) / dx);
-            if (dx < 0) t = Math.min(t, (left - x) / dx);
-            if (dy > 0) t = Math.min(t, (bottom - y) / dy);
-            if (dy < 0) t = Math.min(t, (top - y) / dy);
-
-            if (t == Float.MAX_VALUE || t < 0) t = 0;
-
-            return new float[]{x + dx * t, y + dy * t};
-        }
-
-        @Override
-        public boolean onTouchEvent(MotionEvent event) {
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                float left = 30;
-                float top = 160;
-                float right = getWidth() - 30;
-                float bottom = getHeight() - 70;
-
-                targetX = (event.getX() - left) / (right - left);
-                targetY = (event.getY() - top) / (bottom - top);
-
-                targetX = Math.max(0, Math.min(1, targetX));
-                targetY = Math.max(0, Math.min(1, targetY));
-
-                invalidate();
-                return true;
-            }
-            return true;
+            p.setTextSize(25);
+            p.setTextAlign(Paint.Align.CENTER);
+            c.drawText(
+                "MESA DE BILHAR",
+                w / 2,
+                bottom + 42,
+                p
+            );
         }
     }
 }
